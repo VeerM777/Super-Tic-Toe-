@@ -1,0 +1,55 @@
+.local-board {
+  border: 3px solid #999;
+  background: #f9f9f9;
+  padding: 6px;
+  border-radius: 8px;
+  transition: all 0.3s;
+}
+
+.local-board.active {
+  border-color: #667eea;
+  background: #e8eaf6;
+  box-shadow: 0 0 12px rgba(102, 126, 234, 0.5);
+}
+
+.local-board.inactive {
+  opacity: 0.6;
+}
+
+.row {
+  display: flex;
+  justify-content: center;
+}
+
+.cell {
+  width: 50px;
+  height: 50px;
+  font-size: 28px;
+  font-weight: bold;
+  text-align: center;
+  background: white;
+  border: 2px solid #ddd;
+  margin: 2px;
+  cursor: default;
+  transition: all 0.2s;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #333;
+}
+
+.cell.can-play {
+  background: #c8e6c9;
+  cursor: pointer;
+  border-color: #4caf50;
+}
+
+.cell.can-play:hover:not(:disabled) {
+  background: #a5d6a7;
+  transform: scale(1.05);
+}
+
+.cell:disabled {
+  cursor: not-allowed;
+}
