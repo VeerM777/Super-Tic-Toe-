@@ -1,30 +1,50 @@
-import React from 'react';
-import Board from './Board';
-import Controls from './Controls';
-import GameInfo from './GameInfo';
-import { useGameState } from '../hooks/useGameState';
+import React from "react";
+import Board from "./Board";
+import Controls from "./Controls";
+import GameInfo from "./GameInfo";
+import { useGameState } from "../hooks/useGameState";
 
 function App() {
   const {
-    boardState, gameStatus, aiMove, algorithm, loading, error,
-    newGame, playMove
+    boardState,
+    gameStatus,
+    aiMove,
+    algorithm,
+    loading,
+    error,
+    moveTime,
+    nodesExplored,
+    newGame,
+    playMove,
   } = useGameState();
 
   React.useEffect(() => {
-    newGame(algorithm);
-    // eslint-disable-next-line
+    // Start initial game on mount
+    newGame("minimax");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div className="app">
       <h1>Super Tic Tac Toe AI</h1>
-      <Controls
-        algorithm={algorithm}
-        newGame={newGame}
-        disabled={loading}
+
+      <Controls algorithm={algorithm} newGame={newGame} disabled={loading} />
+
+      {error && (
+        <div className="error">
+          <strong>Error:</strong> {error}
+        </div>
+      )}
+
+      {loading && <div className="loading">Processing move...</div>}
+
+      <GameInfo
+        gameStatus={gameStatus}
+        aiMove={aiMove}
+        moveTime={moveTime}
+        nodesExplored={nodesExplored}
       />
-      {error && <div className="error">{error}</div>}
-      <GameInfo gameStatus={gameStatus} aiMove={aiMove}/>
+
       {boardState && (
         <Board
           boardState={boardState}

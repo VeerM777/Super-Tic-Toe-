@@ -1,13 +1,14 @@
-import React from 'react';
-import LocalBoard from './LocalBoard';
-import './Board.css';
+import React from "react";
+import LocalBoard from "./LocalBoard";
+import "./Board.css";
 
 function Board({ boardState, playMove, disabled }) {
   const { localBoards, activeBoard, currentPlayer, validMoves } = boardState;
 
   function handleMove(boardRow, boardCol, cellRow, cellCol) {
     if (disabled) return;
-    playMove([boardRow, boardCol, cellRow, cellCol]);
+    // Pass individual parameters instead of array
+    playMove(boardRow, boardCol, cellRow, cellCol);
   }
 
   return (
@@ -20,9 +21,13 @@ function Board({ boardState, playMove, disabled }) {
               boardRow={i}
               boardCol={j}
               cells={local}
-              active={activeBoard ? (activeBoard[0] === i && activeBoard[1] === j) : true}
+              active={
+                activeBoard
+                  ? activeBoard[0] === i && activeBoard[1] === j
+                  : true
+              }
               currentPlayer={currentPlayer}
-              validMoves={validMoves.filter(m => m[0] === i && m[1] === j)}
+              validMoves={validMoves.filter((m) => m[0] === i && m[1] === j)}
               onMove={handleMove}
               disabled={disabled}
             />

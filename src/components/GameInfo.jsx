@@ -1,31 +1,58 @@
-import React from 'react';
+import React from "react";
+import {
+  getPlayerSymbol,
+  getWinnerMessage,
+  formatTime,
+  formatNumber,
+} from "../utils/gameLogic";
 
-function GameInfo({ gameStatus, aiMove }) {
+function GameInfo({ gameStatus, aiMove, moveTime, nodesExplored }) {
   if (!gameStatus) return null;
-  const { isTerminal, winner, currentPlayer, averageMoveTime, totalNodesExplored } = gameStatus;
-
-  let statusMsg = isTerminal
-    ? winner === 1
-      ? 'X won!'
-      : winner === 2
-        ? 'O won!'
-        : 'Draw!'
-    : `Player ${currentPlayer === 1 ? 'X' : 'O'} to move.`;
 
   return (
     <div className="game-info">
-      <div className="status">{statusMsg}</div>
+      <div className="status">
+        {gameStatus.isTerminal ? (
+          <h2 className="game-over">{getWinnerMessage(gameStatus.winner)}</h2>
+        ) : (
+          <h2>Current Player: {getPlayerSymbol(gameStatus.currentPlayer)}</h2>
+        )}
+      </div>
+
       {aiMove && (
-        <div>
-          AI selected move: Board ({aiMove.boardRow}, {aiMove.boardCol}), Cell ({aiMove.cellRow}, {aiMove.cellCol})
+        <div className="ai-move-info">
+          <p>
+            <strong>Last AI Move:</strong> Board ({aiMove.boardRow},{" "}
+            {aiMove.boardCol}), Cell ({aiMove.cellRow}, {aiMove.cellCol})
+          </p>
         </div>
       )}
-      <div>
-        Avg Move Time:&nbsp;
-        {averageMoveTime ? averageMoveTime.toFixed(3) + 's' : '--'}
-        &nbsp;|&nbsp;Nodes Explored:&nbsp;
-        {totalNodesExplored || 0}
-      </div>
+
+      {(moveTime !== null || nodesExplored !== null) && (
+        <div className="performance-metrics">
+          {moveTime !== null && (
+            <p>
+              <strong>Move Time:</strong> {formatTime(moveTime)}
+            </p>
+          )}
+          {nodesExplored !== null && (
+            <p>
+              <strong>Nodes Explored:</strong> {formatNumber(nodesExplored)}
+            </p>
+          )}
+        </div>
+      )}
+
+      {gameStatus.nextBoards &&
+        gameStatus.nextBoards.length > 0 &&
+        !gameStatus.isTerminal && (
+          <div className="valid-boards">
+            <p>
+              <strong>Valid Boards:</strong>{" "}
+              {gameStatus.nextBoards.map((b) => `(${b[0]},${b[1]})`).join(", ")}
+            </p>
+          </div>
+        )}
     </div>
   );
 }
