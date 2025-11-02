@@ -1,179 +1,254 @@
-"""Performance metrics collection and analysis."""
+"""Performance metrics tracking for algorithm comparison."""
 
-import time
 import json
-import numpy as np
-from typing import List, Dict
-from datetime import datetime
-from utils.config import Config
+import time
+import os
+import statistics
+from pathlib import Path
+from typing import Dict, List
+from utils.logger import algorithm_logger
+
 
 class PerformanceMetrics:
-    """Collects and analyzes performance metrics for algorithms."""
-    
-    def __init__(self, algorithm_name: str):
-        self.algorithm_name = algorithm_name
+    """Single algorithm performance metrics."""
+
+    def __init__(self):
         self.move_times = []
         self.nodes_explored = []
-        self.move_quality_scores = []
-        self.game_results = []  # List of (result, moves_count)
-        self.memory_usage = []
-        self.start_time = None
-    
-    def start_game(self):
-        """Mark the start of a game."""
-        self.start_time = time.time()
-    
-    def record_move(self, move_time: float, nodes: int, quality_score: float = None):
-        """Record metrics for a single move."""
-        self.move_times.append(move_time)
+        self.move_quality = []
+        self.wins = 0
+        self.losses = 0
+        self.draws = 0
+
+    def add_move(self, time: float, nodes: int, quality: float = None):
+        """Add a single move's metrics."""
+        self.move_times.append(time)
         self.nodes_explored.append(nodes)
-        if quality_score is not None:
-            self.move_quality_scores.append(quality_score)
-    
-    def record_game_result(self, result: str, moves_count: int):
-        """
-        Record the result of a game.
-        result: 'win', 'loss', 'draw'
-        """
-        self.game_results.append((result, moves_count))
-    
-    def get_statistics(self) -> Dict:
-        """Calculate and return statistics."""
-        stats = {
-            'algorithm': self.algorithm_name,
-            'total_moves': len(self.move_times),
-            'total_games': len(self.game_results),
+        if quality is not None:
+            self.move_quality.append(quality)
+
+    def add_game_result(self, result: str):
+        """Add game result: 'win', 'loss', or 'draw'."""
+        if result == "win":
+            self.wins += 1
+        elif result == "loss":
+            self.losses += 1
+        else:
+            self.draws += 1
+
+    def get_summary(self) -> Dict:
+        """Get performance summary."""
+        total_games = self.wins + self.losses + self.draws
+
+        summary = {
+            "avg_time": statistics.mean(self.move_times) if self.move_times else 0,
+            "median_time": statistics.median(self.move_times) if self.move_times else 0,
+            "std_time": (
+                statistics.stdev(self.move_times) if len(self.move_times) > 1 else 0
+            ),
+            "avg_nodes": (
+                statistics.mean(self.nodes_explored) if self.nodes_explored else 0
+            ),
+            "median_nodes": (
+                statistics.median(self.nodes_explored) if self.nodes_explored else 0
+            ),
+            "total_moves": len(self.move_times),
+            "wins": self.wins,
+            "losses": self.losses,
+            "draws": self.draws,
+            "total_games": total_games,
+            "win_rate": self.wins / total_games if total_games > 0 else 0,
         }
-        
-        # Move time statistics
-        if self.move_times:
-            stats['avg_move_time'] = np.mean(self.move_times)
-            stats['median_move_time'] = np.median(self.move_times)
-            stats['min_move_time'] = np.min(self.move_times)
-            stats['max_move_time'] = np.max(self.move_times)
-            stats['std_move_time'] = np.std(self.move_times)
-        
-        # Nodes explored statistics
-        if self.nodes_explored:
-            stats['avg_nodes_explored'] = np.mean(self.nodes_explored)
-            stats['median_nodes_explored'] = np.median(self.nodes_explored)
-            stats['total_nodes_explored'] = np.sum(self.nodes_explored)
-        
-        # Move quality statistics
-        if self.move_quality_scores:
-            stats['avg_move_quality'] = np.mean(self.move_quality_scores)
-            stats['std_move_quality'] = np.std(self.move_quality_scores)
-        
-        # Game result statistics
-        if self.game_results:
-            wins = sum(1 for r, _ in self.game_results if r == 'win')
-            losses = sum(1 for r, _ in self.game_results if r == 'loss')
-            draws = sum(1 for r, _ in self.game_results if r == 'draw')
-            
-            stats['wins'] = wins
-            stats['losses'] = losses
-            stats['draws'] = draws
-            stats['win_rate'] = wins / len(self.game_results)
-            stats['loss_rate'] = losses / len(self.game_results)
-            stats['draw_rate'] = draws / len(self.game_results)
-            
-            game_lengths = [m for _, m in self.game_results]
-            stats['avg_game_length'] = np.mean(game_lengths)
-        
-        return stats
-    
-    def save_to_file(self, filename: str = None):
-        """Save metrics to JSON file."""
-        if filename is None:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"{Config.METRICS_LOG_PATH}{self.algorithm_name}_{timestamp}.json"
-        
-        stats = self.get_statistics()
-        stats['raw_data'] = {
-            'move_times': self.move_times,
-            'nodes_explored': self.nodes_explored,
-            'move_quality_scores': self.move_quality_scores,
-            'game_results': self.game_results
-        }
-        
-        with open(filename, 'w') as f:
-            json.dump(stats, f, indent=2)
-    
-    def print_summary(self):
-        """Print a summary of the metrics."""
-        stats = self.get_statistics()
-        print(f"\n{'='*50}")
-        print(f"Performance Metrics: {self.algorithm_name}")
-        print(f"{'='*50}")
-        
-        if 'total_games' in stats:
-            print(f"Total Games: {stats['total_games']}")
-            print(f"Win Rate: {stats.get('win_rate', 0):.2%}")
-            print(f"Loss Rate: {stats.get('loss_rate', 0):.2%}")
-            print(f"Draw Rate: {stats.get('draw_rate', 0):.2%}")
-        
-        if 'avg_move_time' in stats:
-            print(f"\nAverage Move Time: {stats['avg_move_time']:.4f}s")
-            print(f"Median Move Time: {stats['median_move_time']:.4f}s")
-        
-        if 'avg_nodes_explored' in stats:
-            print(f"\nAverage Nodes Explored: {stats['avg_nodes_explored']:.0f}")
-            print(f"Total Nodes Explored: {stats['total_nodes_explored']:.0f}")
-        
-        print(f"{'='*50}\n")
+
+        if self.move_times and self.nodes_explored:
+            valid_pairs = [
+                (t, n) for t, n in zip(self.move_times, self.nodes_explored) if n > 0
+            ]
+            if valid_pairs:
+                summary["time_per_node"] = statistics.mean(
+                    [t / n for t, n in valid_pairs]
+                )
+
+        return summary
 
 
 class MetricsComparison:
-    """Compare metrics between multiple algorithms."""
-    
+    """Compare metrics between algorithms."""
+
     def __init__(self):
-        self.algorithms_metrics = {}
-    
-    def add_algorithm_metrics(self, algorithm_name: str, metrics: PerformanceMetrics):
-        """Add metrics for an algorithm."""
-        self.algorithms_metrics[algorithm_name] = metrics
-    
-    def compare(self) -> Dict:
-        """Generate comparison between algorithms."""
+        self.algorithms = {}
+
+    def add_algorithm(self, name: str, metrics: PerformanceMetrics):
+        """Add algorithm metrics."""
+        self.algorithms[name] = metrics
+
+    def get_comparison(self) -> Dict:
+        """Generate comparison report."""
         comparison = {}
-        
-        for name, metrics in self.algorithms_metrics.items():
-            comparison[name] = metrics.get_statistics()
-        
+
+        for algo_name, metrics in self.algorithms.items():
+            summary = metrics.get_summary()
+
+            # Ensure we have data to report
+            if not summary:
+                summary = {
+                    "avg_time": 0.0,
+                    "median_time": 0.0,
+                    "avg_nodes": 0,
+                    "total_games": 0,
+                    "wins": 0,
+                    "losses": 0,
+                    "draws": 0,
+                    "win_rate": 0.0,
+                }
+
+            comparison[algo_name] = summary
+
+        # Add speedup comparisons if we have data
+        if all(comparison.values()):
+            minimax_time = comparison.get("minimax", {}).get("avg_time", 1.0)
+            mcts_time = comparison.get("mcts", {}).get("avg_time", 1.0)
+            neural_time = comparison.get("neural_mcts", {}).get("avg_time", 1.0)
+
+            if minimax_time > 0 and mcts_time > 0 and neural_time > 0:
+                comparison["speedup"] = {
+                    "mcts_vs_minimax": minimax_time / mcts_time if mcts_time > 0 else 0,
+                    "neural_vs_minimax": (
+                        minimax_time / neural_time if neural_time > 0 else 0
+                    ),
+                    "neural_vs_mcts": mcts_time / neural_time if neural_time > 0 else 0,
+                }
+
         return comparison
-    
-    def print_comparison(self):
-        """Print comparison table."""
-        comparison = self.compare()
-        
-        print(f"\n{'='*80}")
-        print(f"Algorithm Comparison")
-        print(f"{'='*80}")
-        
-        # Print header
-        algorithms = list(comparison.keys())
-        print(f"{'Metric':<30}", end='')
-        for algo in algorithms:
-            print(f"{algo:<25}", end='')
-        print()
-        print('-' * 80)
-        
-        # Print metrics
-        metrics_to_compare = [
-            ('win_rate', 'Win Rate', lambda x: f"{x:.2%}"),
-            ('avg_move_time', 'Avg Move Time (s)', lambda x: f"{x:.4f}"),
-            ('avg_nodes_explored', 'Avg Nodes', lambda x: f"{x:.0f}"),
-            ('avg_game_length', 'Avg Game Length', lambda x: f"{x:.1f}"),
-        ]
-        
-        for key, label, formatter in metrics_to_compare:
-            print(f"{label:<30}", end='')
-            for algo in algorithms:
-                value = comparison[algo].get(key, 'N/A')
-                if value != 'N/A':
-                    print(f"{formatter(value):<25}", end='')
-                else:
-                    print(f"{'N/A':<25}", end='')
-            print()
-        
-        print(f"{'='*80}\n")
+
+    def save_report(self, filename: str = None) -> str:
+        """Save performance report to JSON file."""
+        if filename is None:
+            timestamp = int(time.time())
+            filename = f"logs/metrics/performance_report_{timestamp}.json"
+
+        # Ensure directory exists
+        os.makedirs(os.path.dirname(filename), exist_ok=True)
+
+        # Get comparison data
+        comparison_data = self.get_comparison()
+
+        # Prepare report with raw data
+        report = {
+            "summary": comparison_data,
+            "raw_data": {
+                algo: {
+                    "move_times": metrics.move_times,
+                    "nodes_explored": metrics.nodes_explored,
+                    "wins": metrics.wins,
+                    "losses": metrics.losses,
+                    "draws": metrics.draws,
+                }
+                for algo, metrics in self.algorithms.items()
+            },
+            "timestamp": time.time(),
+        }
+
+        with open(filename, "w") as f:
+            json.dump(report, f, indent=2)
+
+        algorithm_logger.info(f"Performance report saved to {filename}")
+        return filename
+
+
+class PerformanceTracker:
+    """Track and compare algorithm performance metrics."""
+
+    def __init__(self, log_dir: str = "logs/metrics"):
+        self.log_dir = Path(log_dir)
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        self.metrics = {"minimax": [], "mcts": [], "neural_mcts": []}
+
+    def log_move(
+        self,
+        algorithm: str,
+        move_time: float,
+        nodes_explored: int,
+        move_quality: float = None,
+    ):
+        """Log a single move's performance."""
+        self.metrics[algorithm].append(
+            {
+                "time": move_time,
+                "nodes": nodes_explored,
+                "quality": move_quality,
+                "timestamp": time.time(),
+            }
+        )
+
+    def get_summary(self, algorithm: str) -> Dict:
+        """Get performance summary for an algorithm."""
+        if not self.metrics[algorithm]:
+            return {}
+
+        times = [m["time"] for m in self.metrics[algorithm]]
+        nodes = [m["nodes"] for m in self.metrics[algorithm]]
+
+        return {
+            "avg_time": statistics.mean(times),
+            "median_time": statistics.median(times),
+            "std_time": statistics.stdev(times) if len(times) > 1 else 0,
+            "avg_nodes": statistics.mean(nodes),
+            "median_nodes": statistics.median(nodes),
+            "total_moves": len(times),
+            "time_per_node": statistics.mean(
+                [t / n for t, n in zip(times, nodes) if n > 0]
+            ),
+        }
+
+    def compare_algorithms(self) -> Dict:
+        """Compare all algorithms."""
+        comparison = {}
+        for algo in self.metrics.keys():
+            comparison[algo] = self.get_summary(algo)
+
+        # Add efficiency metrics
+        if all(comparison.values()):
+            minimax_time = comparison["minimax"]["avg_time"]
+            comparison["speedup"] = {
+                "mcts_vs_minimax": minimax_time / comparison["mcts"]["avg_time"],
+                "neural_vs_minimax": minimax_time
+                / comparison["neural_mcts"]["avg_time"],
+                "neural_vs_mcts": comparison["mcts"]["avg_time"]
+                / comparison["neural_mcts"]["avg_time"],
+            }
+
+        return comparison
+
+    def save_report(self, filename: str = None):
+        """Save performance report to JSON file."""
+        if filename is None:
+            timestamp = int(time.time())
+            filename = f"logs/metrics/performance_report_{timestamp}.json"
+
+        # Ensure directory exists
+        os.makedirs(os.path.dirname(filename), exist_ok=True)
+
+        # Get comparison data
+        comparison_data = self.get_comparison()
+
+        # Prepare report with raw data
+        report = {
+            "summary": comparison_data,
+            "raw_data": {
+                algo: {
+                    "move_times": metrics.move_times,
+                    "nodes_explored": metrics.nodes_explored,
+                    "wins": metrics.wins,
+                    "losses": metrics.losses,
+                    "draws": metrics.draws,
+                }
+                for algo, metrics in self.algorithms.items()
+            },
+            "timestamp": time.time(),
+        }
+
+        with open(filename, "w") as f:
+            json.dump(report, f, indent=2)
+
+        return filename

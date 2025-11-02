@@ -1,9 +1,11 @@
-"""Main entry point for the Super Tic Tac Toe backend."""
+"""Main entry point with performance testing."""
 
 import os
 import argparse
 from utils.logger import algorithm_logger, setup_logger
 from utils.config import Config
+from evaluation.metrics import PerformanceTracker
+from evaluation.evaluator import AlgorithmEvaluator
 
 
 def main():
@@ -31,6 +33,12 @@ def main():
     parser.add_argument(
         "--benchmark", action="store_true", help="Run performance benchmarks"
     )
+    parser.add_argument(
+        "--compare", action="store_true", help="Run algorithm comparison"
+    )
+    parser.add_argument(
+        "--games", type=int, default=20, help="Number of games for comparison"
+    )
 
     args = parser.parse_args()
 
@@ -57,8 +65,6 @@ def main():
         pipeline.train_from_scratch(num_iterations=args.train_iterations)
 
     elif args.evaluate:
-        from evaluation.evaluator import AlgorithmEvaluator
-
         algorithm_logger.info("Running algorithm evaluation...")
         evaluator = AlgorithmEvaluator()
         evaluator.evaluate_all()
@@ -68,6 +74,58 @@ def main():
 
         algorithm_logger.info("Running performance benchmarks...")
         run_benchmarks()
+
+    elif args.compare:
+        print("\n🎮 Running Algorithm Comparison\n")
+        print("=" * 60)
+
+        # Run comparison with more games for statistical significance
+        evaluator = AlgorithmEvaluator()
+        algorithms = ["minimax", "mcts", "neural_mcts"]
+
+        # Run 20 games minimum for meaningful statistics
+        num_games = max(args.games, 20)
+        if args.games < 20:
+            print(
+                f"⚠️  Running {num_games} games (minimum for statistical significance)"
+            )
+
+        results = evaluator.compare_algorithms(algorithms, games_per_matchup=num_games)
+
+        # Save detailed report with MetricsComparison
+        from evaluation.metrics import MetricsComparison
+
+        comparison = MetricsComparison()
+        # Get the metrics from evaluator
+        for algo_name in algorithms:
+            if hasattr(evaluator, "results") and algo_name in evaluator.results:
+                comparison.add_algorithm(algo_name, evaluator.results[algo_name])
+
+        report_file = comparison.save_report()
+        print(f"\n📊 Report saved to: {report_file}\n")
+
+        # Print summary
+        print("=" * 60)
+        print("PERFORMANCE SUMMARY")
+        print("=" * 60 + "\n")
+
+        for algo, metrics in results.items():
+            if algo == "speedup":
+                continue
+
+            print(f"{algo.upper()}:")
+            print(f"  Avg Time: {metrics.get('avg_time', 0):.1f}ms")
+            print(f"  Nodes: {metrics.get('avg_nodes', 0)}")
+            print(f"  Win Rate: {metrics.get('win_rate', 0):.1%}")
+            print()
+
+        # Print speedup comparison if available
+        if "speedup" in results and results["speedup"]:
+            print("SPEEDUP COMPARISONS:")
+            for comparison_name, value in results["speedup"].items():
+                if value > 0:
+                    print(f"  {comparison_name}: {value:.2f}x")
+            print()
 
     else:
         # Start Flask server
